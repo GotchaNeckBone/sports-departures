@@ -1,0 +1,68 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidPrefs(data) {
+      return data.keys().hasAll(['favoriteTeams', 'visibleLeagues', 'density', 'updatedAt'])
+        && data.keys().hasOnly([
+          'favoriteTeams',
+          'visibleLeagues',
+          'density',
+          'autoHideEmptyLeagues',
+          'liveOnly',
+          'autoPage',
+          'autoPageSeconds',
+          'pollSeconds',
+          'alertsEnabled',
+          'chimeEnabled',
+          'flapSoundEnabled',
+          'keepAwake',
+          'clock24h',
+          'themeAccent',
+          'noSpoiler',
+          'picks',
+          'customPresets',
+          'favoritePlayers',
+          'paAnnouncerEnabled',
+          'updatedAt'
+        ])
+        && data.favoriteTeams is list
+        && data.favoriteTeams.size() <= 50
+        && data.visibleLeagues is list
+        && data.visibleLeagues.size() >= 1
+        && data.visibleLeagues.size() <= 25
+        && data.density in ['standard', 'compact']
+        && data.updatedAt is timestamp
+        && (!('autoHideEmptyLeagues' in data) || data.autoHideEmptyLeagues is bool)
+        && (!('liveOnly' in data) || data.liveOnly is bool)
+        && (!('autoPage' in data) || data.autoPage is bool)
+        && (!('autoPageSeconds' in data) || (data.autoPageSeconds is number && data.autoPageSeconds >= 5 && data.autoPageSeconds <= 60))
+        && (!('pollSeconds' in data) || (data.pollSeconds in [5, 10, 15, 30, 60]))
+        && (!('alertsEnabled' in data) || data.alertsEnabled is bool)
+        && (!('chimeEnabled' in data) || data.chimeEnabled is bool)
+        && (!('flapSoundEnabled' in data) || data.flapSoundEnabled is bool)
+        && (!('keepAwake' in data) || data.keepAwake is bool)
+        && (!('clock24h' in data) || data.clock24h is bool)
+        && (!('themeAccent' in data) || (data.themeAccent in ['amber', 'green', 'ice', 'oled']))
+        && (!('noSpoiler' in data) || data.noSpoiler is bool)
+        && (!('picks' in data) || (data.picks is list && data.picks.size() <= 40))
+        && (!('customPresets' in data) || (data.customPresets is list && data.customPresets.size() <= 12))
+        && (!('favoritePlayers' in data) || (data.favoritePlayers is list && data.favoritePlayers.size() <= 30))
+        && (!('paAnnouncerEnabled' in data) || data.paAnnouncerEnabled is bool);
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create, update: if isOwner(userId) && isValidPrefs(request.resource.data);
+      allow delete: if isOwner(userId);
+    }
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "entities": {
+    "UserBoardPrefs": {
+      "title": "UserBoardPrefs",
+      "description": "Synced sports departure board preferences for an authenticated user.",
+      "type": "object",
+      "properties": {
+        "favoriteTeams": {
+          "type": "array",
+          "description": "Pinned favorite teams (max 50 items)."
+        },
+        "visibleLeagues": {
+          "type": "array",
+          "description": "Visible league IDs shown on the board (1 to 25 items)."
+        },
+        "favoritePlayers": {
+          "type": "array",
+          "description": "Pinned Star Watch favorite players (max 30 items)."
+        },
+        "paAnnouncerEnabled": {
+          "type": "boolean",
+          "description": "Enable hands-free airport PA voice announcements for pinned teams."
+        },
+        "density": {
+          "type": "string",
+          "description": "Board density mode: 'standard' or 'compact'."
+        },
+        "autoHideEmptyLeagues": {
+          "type": "boolean",
+          "description": "Hide league tabs with no active games in the next 48 hours."
+        },
+        "autoPage": {
+          "type": "boolean",
+          "description": "Automatically flip through board pages like an airport display."
+        },
+        "autoPageSeconds": {
+          "type": "number",
+          "description": "Seconds per page when auto-paging is active."
+        },
+        "alertsEnabled": {
+          "type": "boolean",
+          "description": "Enable browser notifications for favorite team updates."
+        },
+        "chimeEnabled": {
+          "type": "boolean",
+          "description": "Enable audio chime for favorite team updates."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last sync timestamp."
+        }
+      },
+      "required": ["favoriteTeams", "visibleLeagues", "density", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserBoardPrefs"
+      },
+      "description": "Per-user synced board preferences keyed by Firebase Auth UID."
+    }
+  }
+}

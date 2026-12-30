@@ -280,17 +280,22 @@ export function GameTelemetryTabs({
 
       <div className="fids-tel-body">
         {activeTab === 'plays' && (
-          <>
-            {showTimeline && feedData.scoringTimeline && (
-              <ScoringTimeline
-                game={game}
-                events={feedData.scoringTimeline}
-                totalPeriods={feedData.totalPeriods}
-                compact={isCompact}
-              />
-            )}
-            <PlayByPlayFeed game={game} mode={mode} feedData={feedData} />
-          </>
+          <PlayByPlayFeed
+            game={game}
+            mode={mode}
+            feedData={feedData}
+            timelineCount={showTimeline && feedData.scoringTimeline ? feedData.scoringTimeline.length : 0}
+            timelineContent={
+              showTimeline && feedData.scoringTimeline ? (
+                <ScoringTimeline
+                  game={game}
+                  events={feedData.scoringTimeline}
+                  totalPeriods={feedData.totalPeriods}
+                  compact={isCompact}
+                />
+              ) : undefined
+            }
+          />
         )}
 
         {activeTab === 'drives' && feedData.drives && (

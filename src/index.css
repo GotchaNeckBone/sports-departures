@@ -3110,9 +3110,8 @@ button.fids-poll-badge:hover {
   flex: 1;
   min-width: 0;
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px 10px;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .fids-pbp__text {
@@ -3124,7 +3123,6 @@ button.fids-poll-badge:hover {
   font-size: 11px;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
 .fids-pbp__score-pill {
@@ -3171,9 +3169,31 @@ button.fids-poll-badge:hover {
 @media (max-width: 640px) {
   .fids-pbp__row {
     flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    padding: 10px 12px;
+  }
+
+  .fids-pbp__clock {
+    min-width: auto;
+  }
+
+  .fids-pbp__team {
+    min-width: auto;
+  }
+
+  .fids-pbp__team-spacer {
+    display: none;
+  }
+
+  .fids-pbp__body {
+    order: 3;
+    flex: 1 1 100%;
+    width: 100%;
   }
 
   .fids-pbp__score-pill {
+    order: 2;
     margin-left: auto;
   }
 }
@@ -5171,7 +5191,6 @@ button.fids-poll-badge:hover {
   padding: 5px 12px;
   border-bottom: 1px solid var(--border-subtle);
   background: #0c0f14;
-  overflow-x: auto;
 }
 
 .fids-metar-strip__code {
@@ -5179,9 +5198,11 @@ button.fids-poll-badge:hover {
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.07em;
+  line-height: 1.45;
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  white-space: normal;
+  word-break: break-word;
 }
 
 /* ==========================================================================

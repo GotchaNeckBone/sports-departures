@@ -169,9 +169,7 @@ export function BoardHeader({
                 aria-hidden="true"
               />
               <span>
-                {isRefreshing
-                  ? 'SYNCING...'
-                  : `${pollModeLabel} (${formatCountdown(Math.min(secondsUntilPoll, Math.round(pollIntervalMs / 1000)))})`}
+                {`${pollModeLabel} (${formatCountdown(Math.min(secondsUntilPoll, Math.round(pollIntervalMs / 1000)))})`}
               </span>
             </button>
           ) : (
@@ -187,11 +185,9 @@ export function BoardHeader({
                 aria-hidden="true"
               />
               <span>
-                {isRefreshing
-                  ? 'SYNCING...'
-                  : !isToday
-                    ? pollModeLabel
-                    : `${pollModeLabel} (${formatCountdown(Math.min(secondsUntilPoll, Math.round(pollIntervalMs / 1000)))})`}
+                {!isToday
+                  ? pollModeLabel
+                  : `${pollModeLabel} (${formatCountdown(Math.min(secondsUntilPoll, Math.round(pollIntervalMs / 1000)))})`}
               </span>
             </div>
           )}

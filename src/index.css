@@ -247,7 +247,9 @@ input:focus-visible,
 .fids-poll-badge {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
+  min-width: 148px;
   padding: 5px 9px;
   border-radius: 3px;
   border: 1px solid var(--border-hairline);
@@ -308,6 +310,7 @@ button.fids-poll-badge:hover {
 }
 
 .fids-updated {
+  min-width: 82px;
   font-size: 10px;
   color: var(--text-secondary);
   letter-spacing: 0.06em;

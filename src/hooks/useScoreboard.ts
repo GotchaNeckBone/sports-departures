@@ -232,7 +232,29 @@ export function useScoreboard(leaguesToFetch: LeagueId[], options: ScoreboardOpt
           const leagueId = targets[index];
           if (result.status === 'fulfilled') {
             anySuccess = true;
-            const games = result.value.games;
+            const prevGames = gamesByLeagueRef.current[leagueId];
+            const prevById =
+              prevGames && prevGames.length > 0
+                ? new Map(prevGames.map((g) => [g.id, g]))
+                : null;
+            const games = prevById
+              ? result.value.games.map((incoming) => {
+                  if (incoming.state !== 'in' || incoming.situation?.lastPlay) {
+                    return incoming;
+                  }
+                  const existing = prevById.get(incoming.id);
+                  if (existing?.state === 'in' && existing.situation?.lastPlay) {
+                    return {
+                      ...incoming,
+                      situation: {
+                        ...(incoming.situation ?? {}),
+                        lastPlay: existing.situation.lastPlay,
+                      },
+                    };
+                  }
+                  return incoming;
+                })
+              : result.value.games;
             updatedMap[leagueId] = games;
             if (isToday) {
               updatedCache[leagueId] = { leagueId, games, fetchedAt: now };

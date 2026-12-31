@@ -380,6 +380,22 @@ function ScoreboardPanel({
   );
 }
 
+const CYCLE_DURATION_OPTIONS = [5, 10, 15, 30, 60] as const;
+const CYCLE_STORAGE_KEY = 'fids_autocycle_seconds';
+
+function loadSavedCycleSeconds(): number {
+  try {
+    const raw = window.localStorage.getItem(CYCLE_STORAGE_KEY);
+    const parsed = raw ? Number.parseInt(raw, 10) : NaN;
+    if (CYCLE_DURATION_OPTIONS.includes(parsed as (typeof CYCLE_DURATION_OPTIONS)[number])) {
+      return parsed;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return 15;
+}
+
 export function GameFullscreenOverlay({
   game,
   delta,
@@ -400,12 +416,16 @@ export function GameFullscreenOverlay({
   const [extraGameIds, setExtraGameIds] = useState<string[]>([]);
   const [swapSlotIndex, setSwapSlotIndex] = useState<number | null>(null);
   const [autoCycle, setAutoCycle] = useState(false);
+  const [cycleSeconds, setCycleSeconds] = useState<number>(loadSavedCycleSeconds);
   const [actionFollow, setActionFollow] = useState(false);
   const [actionBanner, setActionBanner] = useState<string | null>(null);
 
   const touchStartXRef = useRef<number | null>(null);
   const lastJumpAtRef = useRef<number>(0);
   const bannerTimerRef = useRef<number | null>(null);
+  const gamesRef = useRef(games);
+  const currentIdxRef = useRef(0);
+  const onSelectGameRef = useRef(onSelectGame);
 
   const currentIdx = Math.max(0, games.findIndex((g) => g.id === game.id));
   const hasMultiple = games.length > 1;
@@ -413,6 +433,21 @@ export function GameFullscreenOverlay({
     () => games.reduce((sum, g) => sum + (g.state === 'in' ? 1 : 0), 0),
     [games],
   );
+
+  useEffect(() => {
+    gamesRef.current = games;
+    currentIdxRef.current = currentIdx;
+    onSelectGameRef.current = onSelectGame;
+  }, [games, currentIdx, onSelectGame]);
+
+  const handleChangeCycleSeconds = (nextSec: number) => {
+    setCycleSeconds(nextSec);
+    try {
+      window.localStorage.setItem(CYCLE_STORAGE_KEY, String(nextSec));
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   const goPrev = () => {
     if (!hasMultiple) return;
@@ -434,15 +469,17 @@ export function GameFullscreenOverlay({
     };
   }, []);
 
-  // Standard 15s auto-cycle in single mode
+  // Configurable auto-cycle in single mode — reads latest state via refs so 5s refreshes never reset the timer
   useEffect(() => {
     if (!autoCycle || layout !== 'single' || !hasMultiple) return;
     const id = window.setInterval(() => {
-      const nextIdx = (currentIdx + 1) % games.length;
-      onSelectGame(games[nextIdx].id);
-    }, 15_000);
+      const list = gamesRef.current;
+      if (list.length < 2) return;
+      const nextIdx = (currentIdxRef.current + 1) % list.length;
+      onSelectGameRef.current(list[nextIdx].id);
+    }, cycleSeconds * 1000);
     return () => window.clearInterval(id);
-  }, [autoCycle, layout, hasMultiple, currentIdx, games, onSelectGame]);
+  }, [autoCycle, cycleSeconds, layout, hasMultiple]);
 
   // Action Follow ("RedZone Mode") jumps to highest-action live game with 12s cooldown
   useEffect(() => {
@@ -558,20 +595,47 @@ export function GameFullscreenOverlay({
     }
   }
 
-  const slotIdSet = new Set(slotGames.map((g) => g.id));
-  const candidateGames = games.filter((g) => !slotIdSet.has(g.id) || (swapSlotIndex !== null && slotGames[swapSlotIndex]?.id !== g.id));
+  const candidateGames =
+    swapSlotIndex !== null
+      ? games.filter((g) => g.id !== slotGames[swapSlotIndex]?.id)
+      : games.filter((g) => g.id !== game.id);
   const panelMode: 'fullscreen' | 'split' | 'quad' =
     layout === 'quad' ? 'quad' : layout === 'split' ? 'split' : 'fullscreen';
 
   const handleAssignSlot = (pickedId: string) => {
-    if (swapSlotIndex === null || swapSlotIndex === 0) {
+    if (swapSlotIndex === null) return;
+    const otherSlotIdx = slotGames.findIndex((g, idx) => idx !== swapSlotIndex && g.id === pickedId);
+    const maxExtras = layout === 'quad' ? 3 : 1;
+
+    if (swapSlotIndex === 0) {
+      if (otherSlotIdx > 0) {
+        const currentPrimaryId = game.id;
+        setExtraGameIds((prev) => {
+          const next = pickBestExtras(maxExtras, prev);
+          next[otherSlotIdx - 1] = currentPrimaryId;
+          return next;
+        });
+      }
       onSelectGame(pickedId);
     } else {
-      setExtraGameIds((prev) => {
-        const next = pickBestExtras(layout === 'quad' ? 3 : 1, prev);
-        next[swapSlotIndex - 1] = pickedId;
-        return next;
-      });
+      const displacedId = slotGames[swapSlotIndex]?.id;
+      if (otherSlotIdx === 0 && displacedId) {
+        setExtraGameIds((prev) => {
+          const next = pickBestExtras(maxExtras, prev);
+          next[swapSlotIndex - 1] = pickedId;
+          return next;
+        });
+        onSelectGame(displacedId);
+      } else {
+        setExtraGameIds((prev) => {
+          const next = pickBestExtras(maxExtras, prev);
+          if (otherSlotIdx > 0 && displacedId) {
+            next[otherSlotIdx - 1] = displacedId;
+          }
+          next[swapSlotIndex - 1] = pickedId;
+          return next;
+        });
+      }
     }
     setSwapSlotIndex(null);
   };
@@ -621,19 +685,35 @@ export function GameFullscreenOverlay({
 
         <div className="fids-gfs__actions">
           {hasMultiple && layout === 'single' && (
-            <button
-              type="button"
-              id="btn-gfs-autocycle"
-              className={`fids-gfs__ctrl ${autoCycle ? 'fids-gfs__ctrl--active' : ''}`}
-              onClick={() => {
-                setActionFollow(false);
-                setAutoCycle((prev) => !prev);
-              }}
-              aria-pressed={autoCycle}
-              title="Automatically cycle through games every 15s"
-            >
-              {autoCycle ? 'CYCLING 15S' : 'AUTO-CYCLE'}
-            </button>
+            <div className="fids-gfs__cycle-group" role="group" aria-label="Auto-cycle controls">
+              <button
+                type="button"
+                id="btn-gfs-autocycle"
+                className={`fids-gfs__ctrl ${autoCycle ? 'fids-gfs__ctrl--active' : ''}`}
+                onClick={() => {
+                  setActionFollow(false);
+                  setAutoCycle((prev) => !prev);
+                }}
+                aria-pressed={autoCycle}
+                title={`Automatically cycle through games every ${cycleSeconds}s`}
+              >
+                {autoCycle ? `CYCLING ${cycleSeconds}S` : 'AUTO-CYCLE'}
+              </button>
+              <select
+                id="select-gfs-cycle-seconds"
+                className={`fids-gfs__cycle-select ${autoCycle ? 'fids-gfs__cycle-select--active' : ''}`}
+                value={cycleSeconds}
+                onChange={(e) => handleChangeCycleSeconds(Number(e.target.value))}
+                aria-label="Auto-cycle duration"
+                title="Auto-cycle duration"
+              >
+                {CYCLE_DURATION_OPTIONS.map((sec) => (
+                  <option key={sec} value={sec}>
+                    {sec}s
+                  </option>
+                ))}
+              </select>
+            </div>
           )}
 
           {liveGamesCount >= 2 && layout === 'single' && !noSpoiler && (
@@ -723,26 +803,59 @@ export function GameFullscreenOverlay({
       )}
 
       {swapSlotIndex !== null && candidateGames.length > 0 && (
-        <div className="fids-gfs__picker" role="menu" aria-label="Pick game for slot">
-          <span className="fids-gfs__picker-label">SLOT {swapSlotIndex + 1} GAME:</span>
-          <div className="fids-gfs__picker-list">
-            {candidateGames.slice(0, 14).map((cand) => (
+        <div
+          className="fids-gfs__picker-backdrop"
+          onClick={() => setSwapSlotIndex(null)}
+          onTouchStart={(e) => e.stopPropagation()}
+          onTouchEnd={(e) => e.stopPropagation()}
+        >
+          <div
+            className="fids-gfs__picker"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Swap game for slot ${swapSlotIndex + 1}`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="fids-gfs__picker-head">
+              <span className="fids-gfs__picker-label">
+                SWAP SLOT {swapSlotIndex + 1}
+                {slotGames[swapSlotIndex]
+                  ? ` · ${slotGames[swapSlotIndex].away.abbr} @ ${slotGames[swapSlotIndex].home.abbr}`
+                  : ''}
+              </span>
               <button
-                key={cand.id}
                 type="button"
-                className="fids-chip fids-chip--add"
-                onClick={() => handleAssignSlot(cand.id)}
+                className="fids-link-btn"
+                onClick={() => setSwapSlotIndex(null)}
               >
-                {cand.leagueCode} · {cand.away.abbr} @ {cand.home.abbr}
+                CLOSE &times;
               </button>
-            ))}
-            <button
-              type="button"
-              className="fids-link-btn"
-              onClick={() => setSwapSlotIndex(null)}
-            >
-              CANCEL
-            </button>
+            </div>
+            <div className="fids-gfs__picker-list">
+              {candidateGames.map((cand) => {
+                const existingSlot = slotGames.findIndex((g) => g.id === cand.id);
+                return (
+                  <button
+                    key={cand.id}
+                    type="button"
+                    className={`fids-gfs__picker-item ${existingSlot >= 0 ? 'fids-gfs__picker-item--onslot' : ''}`}
+                    onClick={() => handleAssignSlot(cand.id)}
+                  >
+                    <span className="fids-gfs__picker-league">{cand.leagueCode}</span>
+                    <span className="fids-gfs__picker-matchup">
+                      {cand.away.abbr} @ {cand.home.abbr}
+                    </span>
+                    <span className="fids-gfs__picker-meta">
+                      {existingSlot >= 0
+                        ? `SWAP W/ SLOT ${existingSlot + 1}`
+                        : cand.state === 'in'
+                          ? `LIVE · ${cand.statusText}`
+                          : cand.statusText}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
       )}
@@ -756,7 +869,7 @@ export function GameFullscreenOverlay({
             panelMode={panelMode}
             noSpoiler={noSpoiler}
             isRevealed={Boolean(revealedGameIds?.has(slotGame.id))}
-            showSwapButton={layout !== 'single' && candidateGames.length > 0}
+            showSwapButton={layout !== 'single' && games.length > 1}
             onSwap={() => setSwapSlotIndex(idx)}
             onRevealGame={onRevealGame}
             onOpenPlayer={onOpenPlayer}
